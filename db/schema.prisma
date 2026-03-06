@@ -1,0 +1,145 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum SourcePlatform {
+  youtube
+  facebook
+}
+
+enum ContentKind {
+  STANDALONE
+  SERIES
+  EPISODE
+}
+
+enum ContentType {
+  series
+  episode
+}
+
+enum UserRole {
+  FAN
+  ADMIN
+}
+
+enum ListType {
+  MY_LIST
+  FAVORITE
+}
+
+enum AnalyticsEventType {
+  VIEW_TITLE
+  PLAY_START
+  PLAY_PROGRESS
+  PLAY_COMPLETE
+  ADD_TO_LIST
+  REMOVE_FROM_LIST
+  SEARCH
+}
+
+model Content {
+  id              String         @id @default(cuid())
+  slug            String         @unique
+  title           String
+  category        String
+  contentType     ContentType    @default(episode)
+  universe        String?
+  seriesId        String?
+  episodeNumber   Int?
+  seasonNumber    Int?           @default(1)
+  badges          Json?
+  content_kind    ContentKind    @default(STANDALONE)
+  series_id       String?
+  episode_no      Int?
+  tags            String         @default("")
+  synopsis        String
+  description     String?
+  poster_url      String
+  backdrop_url    String
+  source_platform SourcePlatform
+  source_url      String
+  source_video_id String?
+  duration_sec    Int?
+  release_date    DateTime?
+  is_published    Boolean        @default(true)
+  created_at      DateTime       @default(now())
+  updated_at      DateTime       @updatedAt
+
+  series          Content?       @relation("SeriesEpisodes", fields: [series_id], references: [id], onDelete: SetNull)
+  episodes        Content[]      @relation("SeriesEpisodes")
+  user_progresses UserProgress[]
+  user_lists      UserList[]
+  analytics       Analytics[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  display_name String
+  avatar_url   String?
+  role         UserRole @default(FAN)
+  country      String?
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  progresses UserProgress[]
+  lists      UserList[]
+  analytics  Analytics[]
+}
+
+model UserProgress {
+  id              String   @id @default(cuid())
+  user_id         String
+  content_id      String
+  last_position   Int      @default(0)
+  watch_percent   Float    @default(0)
+  is_completed    Boolean  @default(false)
+  last_watched_at DateTime @default(now())
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  content Content @relation(fields: [content_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, content_id])
+}
+
+model UserList {
+  id         String   @id @default(cuid())
+  user_id    String
+  content_id String
+  list_type  ListType @default(MY_LIST)
+  notes      String?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  content Content @relation(fields: [content_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, content_id, list_type])
+}
+
+model Analytics {
+  id            String             @id @default(cuid())
+  event_name    AnalyticsEventType
+  user_id       String?
+  content_id    String?
+  session_id    String?
+  device_type   String?
+  platform      String?
+  referrer      String?
+  watch_seconds Int?
+  views         Int                @default(0)
+  metadata      Json?
+  created_at    DateTime           @default(now())
+
+  user    User?    @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  content Content? @relation(fields: [content_id], references: [id], onDelete: SetNull)
+}
